@@ -41,11 +41,22 @@ node ../webapp-kit/tools/publish-app.mjs de-minijob-midijob --publish --queue
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 
-- 儲存庫：`peterkuo/de-minijob-midijob`（`main` 分支，GitHub Pages 來源 `main` `/`）
+- 儲存庫：`peterkuo/de-minijob-midijob`（公開，`main` 分支，GitHub Pages 來源 `main` `/`）
 - 正式網址：`https://peterkuo.github.io/de-minijob-midijob/`
-- 狀態：待建立與推送後補齊最新狀態與投遞結果。
+- GitHub Pages 部署：Deployment ID `8856889721` 狀態 `success`（`v001 · Beta`，程式首次提交 `1d71f1d7acc3f83fa66baedb854f61c2e5256d22`）。
+- 公開清單投遞：已透過 `publish-app.mjs de-minijob-midijob --publish --queue` 投遞至 `webApps` 佇列（`directory_queue` `#200`，標註 `(A)` 類地區代碼 `DE`、`data-region="DE"`）。
+- 本機測試清單：已透過 `catalog.mjs --add` 登錄並刷新 Local 清單。
+
+## 已測項目與結果、實機待測項目
+
+- `node --test tools/verify.mjs`：20/20 PASS（含 2025 556 € / 2026 603 € Minijob、Midijob § 20 Abs. 2a SGB IV 漸進公式、BBG 上限、DE/EN 語系與英文回退、18 語系 `directory-names.json`、單檔 `offline.html` 一致性、GoatCounter 隱私隔離與無孤兒控件）。
+- `node ../webapp-kit/tools/stability-lint.mjs de-minijob-midijob --strict`：PASS（0 error, 0 warn）。
+- `node ../webapp-kit/tools/stability-smoke.mjs de-minijob-midijob`：5/5 gates PASS。
+- 無頭 Edge CDP 實測（`1280×800` 與 `390×844` + `file://offline.html`）：0 `console.error`/`pageerror`、0 水平溢位、全可見互動控件 `elementFromPoint` 通過、手機按鈕全達 `≥ 44×44px`、`localStorage` 重整保留、Reset/Undo 正常。
+- 待測項目：本機網路對 `peterkuo.github.io:443` 連線逾時，尚未在本機以 HTTP 直接取回正式站網頁內容，待實機或外網環境確認。
 
 ## 已知限制與下一步
 
 - Beta 期僅提供 `de` / `en` UI；轉正前需通過 5 角色黑盒假人驗貨（Persona QA）並評估是否補齊 18 語系 UI。
+- 公開清單 `webApps` 佇列 `#200` 待 `webApps` 窗口執行 `directory-queue.mjs flush` 合併發布並加上 `data-region="DE"` 與 `Beta` 標籤。
 - Lohnsteuer（所得稅）因涉及 Steuerklasse I–VI、教會稅與個人免稅額未納入扣除，結果已明確標註為 `SV-Netto` 並附上免責聲明。
