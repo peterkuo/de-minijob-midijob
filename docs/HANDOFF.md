@@ -60,3 +60,5 @@ node ../webapp-kit/tools/publish-app.mjs de-minijob-midijob --publish --queue
 - Beta 期僅提供 `de` / `en` UI；轉正前需通過 5 角色黑盒假人驗貨（Persona QA）並評估是否補齊 18 語系 UI。
 - 公開清單 `webApps` 佇列 `#200` 待 `webApps` 窗口執行 `directory-queue.mjs flush` 合併發布並加上 `data-region="DE"` 與 `Beta` 標籤。
 - Lohnsteuer（所得稅）因涉及 Steuerklasse I–VI、教會稅與個人免稅額未納入扣除，結果已明確標註為 `SV-Netto` 並附上免責聲明。
+
+- 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
