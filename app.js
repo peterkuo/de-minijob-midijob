@@ -1,150 +1,221 @@
 'use strict';
 
-const YEAR_PARAMS = {
-  2026: { year: 2026, minijobLimit: 603, midijobMax: 2000, minWage: 13.90, factorF: 0.6619, kvZusatzDefault: 2.9, bbgKvPv: 5812.50, bbgRvAv: 8450.00 },
-  2025: { year: 2025, minijobLimit: 556, midijobMax: 2000, minWage: 12.82, factorF: 0.6683, kvZusatzDefault: 2.5, bbgKvPv: 5512.50, bbgRvAv: 8050.00 }
-};
+const _CK = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-kit.js')
+  : globalThis.CalculatorKit;
+const _DESC = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-descriptor.js')
+  : globalThis.CalculatorDescriptor;
 
-const PV_DELTAS = {
-  standard: 0,
-  childless: 0.006,
-  children2: -0.0025,
-  children3: -0.005,
-  children4: -0.0075
-};
+if (!_CK || !_DESC) {
+  throw new Error('de-minijob-midijob: calc-kit.js and calc-descriptor.js must be loaded before app.js');
+}
 
-const round2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const _engine = _CK.createCalculatorEngine(_DESC);
 
-function calculateJobPay(input) {
-  const cfg = YEAR_PARAMS[input?.year === 2025 ? 2025 : 2026];
-  const gross = Math.max(0, round2(Number(input?.gross) || 0));
-  const wage = Math.max(0, Number(input?.wage) || 0);
-  const kvZusatzPct = Math.max(0, Math.min(10, Number.isFinite(Number(input?.kvZusatz)) ? Number(input.kvZusatz) : cfg.kvZusatzDefault));
-  const pvMode = Object.hasOwn(PV_DELTAS, input?.pvMode) ? input.pvMode : 'standard';
-  const sachsen = Boolean(input?.sachsen);
-  const rvExempt = input?.rvExempt !== false;
+const LAW_META = Object.freeze({
+  region: _DESC.LAW_META.region,
+  jurisdiction: _DESC.LAW_META.jurisdiction,
+  taxYear: _DESC.LAW_META.taxYear,
+  effectiveFrom: _DESC.LAW_META.effectiveFrom,
+  effectiveTo: _DESC.LAW_META.effectiveTo,
+  reviewDue: _DESC.LAW_META.reviewDue,
+  authority: _DESC.LAW_META.authority,
+  officialUrl: _DESC.LAW_META.officialUrl,
+  checkedAt: _DESC.LAW_META.checkedAt,
+  timeZone: _DESC.LAW_META.timeZone,
+  sources: Object.freeze([...(_DESC.LAW_META.sources || [])]),
+  exclusions: Object.freeze([...(_DESC.LAW_META.exclusions || [])]),
+  assumptions: Object.freeze([...(_DESC.LAW_META.assumptions || [])])
+});
 
-  const kvAnRate = 0.073 + (kvZusatzPct / 100) / 2;
-  const rvAnRate = 0.093;
-  const avAnRate = 0.013;
-  const pvBaseAnRate = sachsen ? 0.023 : 0.018;
-  const pvAnRate = Math.max(0, pvBaseAnRate + PV_DELTAS[pvMode]);
+function _paramToYearCfg(p, kvZusatzDefault) {
+  return Object.freeze({
+    year: Number(p.taxYear),
+    minijobLimit: Number(p.minijobLimitCents) / 100,
+    midijobMax: Number(p.midijobMaxCents) / 100,
+    minWage: Number(p.minWageCents) / 100,
+    factorF: Number(p.factorFBps) / 10000,
+    kvZusatzDefault,
+    bbgKvPv: Number(p.bbgKvPvCents) / 100,
+    bbgRvAv: Number(p.bbgRvAvCents) / 100
+  });
+}
 
-  let zone = 'none';
-  let beAn = 0;
-  let beTotal = 0;
-  let kvAn = 0, rvAn = 0, avAn = 0, pvAn = 0;
-  let kvAg = 0, rvAg = 0, avAg = 0, pvAg = 0;
+const YEAR_PARAMS = Object.freeze({
+  2026: _paramToYearCfg(_DESC.params.de2026, 2.9),
+  2025: _paramToYearCfg(_DESC.params.de2025, 2.5)
+});
 
-  if (gross <= 0) {
-    zone = 'none';
-  } else if (gross <= cfg.minijobLimit) {
-    zone = 'minijob';
-    kvAg = round2(gross * 0.13);
-    rvAg = round2(gross * 0.15);
-    if (!rvExempt) {
-      const rvBase = Math.max(gross, 175);
-      const rvTotal = round2(rvBase * 0.186);
-      rvAn = Math.max(0, round2(rvTotal - rvAg));
-    }
-  } else if (gross <= cfg.midijobMax) {
-    zone = 'midijob';
-    const G = cfg.minijobLimit;
-    const O = cfg.midijobMax;
-    const F = cfg.factorF;
-    beAn = (O / (O - G)) * (gross - G);
-    beTotal = F * G + ((O / (O - G)) - (G / (O - G)) * F) * (gross - G);
+const STORAGE_KEYS = Object.freeze({
+  lang: 'de-minijob-midijob.language',
+  stateV1: 'de-minijob-midijob.state',
+  stateV2: 'de-minijob-midijob.state.v2'
+});
 
-    kvAn = round2(beAn * kvAnRate);
-    rvAn = round2(beAn * rvAnRate);
-    avAn = round2(beAn * avAnRate);
-    pvAn = round2(beAn * pvAnRate);
+const DEFAULTS = Object.freeze({
+  schemaVersion: 1,
+  year: 2026,
+  gross: 603,
+  wage: 13.90,
+  rvExempt: true,
+  pvMode: 'standard',
+  kvZusatz: 2.9,
+  sachsen: false
+});
 
-    const kvTot = round2(beTotal * kvAnRate) * 2;
-    const rvTot = round2(beTotal * rvAnRate) * 2;
-    const avTot = round2(beTotal * avAnRate) * 2;
-    const pvTotBase = round2(beTotal * 0.036);
-    const pvAnBase = round2(beAn * pvBaseAnRate);
+const PV_MODES = Object.freeze(['standard', 'childless', 'children2', 'children3', 'children4']);
+const _round2Float = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const _minorToEur = v => Number(v) / 100;
 
-    kvAg = Math.max(0, round2(kvTot - kvAn));
-    rvAg = Math.max(0, round2(rvTot - rvAn));
-    avAg = Math.max(0, round2(avTot - avAn));
-    pvAg = Math.max(0, round2(pvTotBase - pvAnBase));
-  } else {
-    zone = 'regular';
-    const baseKvPv = Math.min(gross, cfg.bbgKvPv);
-    const baseRvAv = Math.min(gross, cfg.bbgRvAv);
-    const pvAgRate = sachsen ? 0.013 : 0.018;
+function checkReviewDue(now = new Date()) {
+  // Explicitly evaluates LAW_META.reviewDue (keeping historical calculations open).
+  return _CK.checkLawReviewDue(LAW_META, now);
+}
 
-    kvAn = round2(baseKvPv * kvAnRate);
-    rvAn = round2(baseRvAv * rvAnRate);
-    avAn = round2(baseRvAv * avAnRate);
-    pvAn = round2(baseKvPv * pvAnRate);
+function _evalDateForYear(year) {
+  return Number(year) === 2025 ? '2025-06-01' : '2026-06-01';
+}
 
-    kvAg = round2(baseKvPv * kvAnRate);
-    rvAg = round2(baseRvAv * rvAnRate);
-    avAg = round2(baseRvAv * avAnRate);
-    pvAg = round2(baseKvPv * pvAgRate);
-  }
+function _numInputToStr(val, fallbackStr) {
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number' && Number.isFinite(val)) return val.toFixed(2);
+  if (typeof val === 'bigint') return (Number(val) / 100).toFixed(2);
+  return fallbackStr;
+}
 
-  const totalAn = round2(kvAn + rvAn + avAn + pvAn);
-  const totalAg = round2(kvAg + rvAg + avAg + pvAg);
-  const net = round2(gross - totalAn);
-  const svRatePct = gross > 0 ? round2((totalAn / gross) * 100) : 0;
-
-  let safeHoursFloor = 0;
-  let safeHoursExact = 0;
-  let currentHours = 0;
-  if (wage > 0) {
-    safeHoursExact = cfg.minijobLimit / wage;
-    safeHoursFloor = Math.floor(safeHoursExact * 100) / 100;
-    currentHours = gross / wage;
-  }
-
+function _snapshotToLegacyResult(res, wageNum) {
+  const o = res.snapshot.outputs;
+  const year = Number(o.taxYear);
+  const cfg = YEAR_PARAMS[year === 2025 ? 2025 : 2026];
+  const wage = Number.isFinite(wageNum) && wageNum > 0 ? wageNum : 0;
   return {
     cfg,
-    gross,
+    year,
+    ruleSetId: res.snapshot.ruleSetId,
+    gross: _minorToEur(o.grossCents),
     wage,
-    zone,
-    beAn: round2(beAn),
-    beTotal: round2(beTotal),
-    kvAn, rvAn, avAn, pvAn, totalAn,
-    kvAg, rvAg, avAg, pvAg, totalAg,
-    net,
-    svRatePct,
-    safeHoursFloor,
-    safeHoursExact,
-    currentHours,
-    belowMinWage: wage > 0 && wage < cfg.minWage
+    zone: o.zone,
+    annualMinijobCapEur: _minorToEur(o.annualMinijobCapCents),
+    maxMinijobHoursAtMinWage: _minorToEur(o.maxMinijobHoursAtMinWage),
+    beAn: _minorToEur(o.beAnCents),
+    beTotal: _minorToEur(o.beTotalCents),
+    kvAn: _minorToEur(o.kvAnCents),
+    rvAn: _minorToEur(o.rvAnCents),
+    avAn: _minorToEur(o.avAnCents),
+    pvAn: _minorToEur(o.pvAnCents),
+    totalAn: _minorToEur(o.totalAnCents),
+    kvAg: _minorToEur(o.kvAgCents),
+    rvAg: _minorToEur(o.rvAgCents),
+    avAg: _minorToEur(o.avAgCents),
+    pvAg: _minorToEur(o.pvAgCents),
+    totalAg: _minorToEur(o.totalAgCents),
+    net: _minorToEur(o.netCents),
+    svRatePct: _minorToEur(o.svRatePct),
+    safeHoursFloor: _minorToEur(o.safeHoursFloor),
+    safeHoursFloorMins: Number(o.safeHoursFloorMins),
+    safeHoursExact: wage > 0 ? cfg.minijobLimit / wage : 0,
+    currentHours: _minorToEur(o.currentHours),
+    belowMinWage: Boolean(o.belowMinWage),
+    lohnsteuerWarning: Boolean(o.lohnsteuerWarning)
   };
+}
+
+function evaluateJobPay(input, options = {}) {
+  const year = input?.year === 2025 || String(input?.year) === '2025' ? 2025 : 2026;
+  const cfg = YEAR_PARAMS[year];
+  const evaluationDate = options.evaluationDate ?? input?.evaluationDate ?? _evalDateForYear(year);
+  const res = _engine.evaluate(
+    {
+      gross: _numInputToStr(input?.gross, ''),
+      wage: _numInputToStr(input?.wage, ''),
+      rvExempt: input?.rvExempt !== false,
+      pvMode: PV_MODES.includes(input?.pvMode) ? input.pvMode : String(input?.pvMode ?? ''),
+      kvZusatz: _numInputToStr(input?.kvZusatz, cfg.kvZusatzDefault.toFixed(2)),
+      sachsen: Boolean(input?.sachsen)
+    },
+    { evaluationDate, now: options.now || new Date() }
+  );
+  if (!res.actionsAllowed) {
+    return {
+      ok: false,
+      actionsAllowed: false,
+      status: res.status,
+      errorField: res.errorField,
+      reason: res.reason,
+      reviewNotice: res.reviewNotice,
+      snapshot: null,
+      result: null
+    };
+  }
+  const wageParsed = Number(String(input?.wage ?? '').replace(/,/g, ''));
+  return {
+    ok: true,
+    actionsAllowed: true,
+    status: 'ok',
+    errorField: null,
+    reason: null,
+    reviewNotice: res.reviewNotice,
+    snapshot: res.snapshot,
+    result: _snapshotToLegacyResult(res, Number.isFinite(wageParsed) ? wageParsed : 0)
+  };
+}
+
+function calculateJobPay(input) {
+  const year = input?.year === 2025 || String(input?.year) === '2025' ? 2025 : 2026;
+  const cfg = YEAR_PARAMS[year];
+  const grossRaw = Number(input?.gross);
+  const gross = Number.isFinite(grossRaw) ? Math.max(0, Math.min(15000, _round2Float(grossRaw))) : 0;
+  const wageRaw = Number(input?.wage);
+  const wage = Number.isFinite(wageRaw) ? Math.max(0, Math.min(300, _round2Float(wageRaw))) : 0;
+  const kvRaw = input?.kvZusatz !== undefined && input?.kvZusatz !== null && input?.kvZusatz !== ''
+    ? Number(input.kvZusatz)
+    : cfg.kvZusatzDefault;
+  const kvZusatz = Number.isFinite(kvRaw) ? Math.max(0, Math.min(10, _round2Float(kvRaw))) : cfg.kvZusatzDefault;
+  const pvMode = PV_MODES.includes(input?.pvMode) ? input.pvMode : 'standard';
+
+  const evaluated = evaluateJobPay({
+    year,
+    gross: gross.toFixed(2),
+    wage: wage.toFixed(2),
+    rvExempt: input?.rvExempt !== false,
+    pvMode,
+    kvZusatz: kvZusatz.toFixed(2),
+    sachsen: Boolean(input?.sachsen)
+  });
+  if (!evaluated.ok) {
+    throw new Error(`de-minijob-midijob calculation failed: ${evaluated.reason || evaluated.errorField}`);
+  }
+  return evaluated.result;
 }
 
 if (typeof document !== 'undefined') {
   const el = id => document.getElementById(id);
-  const langKey = 'de-minijob-midijob.language';
-  const stateKey = 'de-minijob-midijob.state';
   const language = el('language');
   const dialog = document.querySelector('dialog');
   const toast = el('toast');
   const toastMsg = el('toastMsg');
   const undoBtn = el('undoBtn');
-
-  const DEFAULTS = {
-    schemaVersion: 1,
-    year: 2026,
-    gross: 603,
-    wage: 13.90,
-    rvExempt: true,
-    pvMode: 'standard',
-    kvZusatz: 2.9,
-    sachsen: false
-  };
+  const heroCard = document.querySelector('.hero-card');
+  const derivedIds = [
+    'netPay', 'svRateOut', 'svDeductOut', 'safeHoursMain', 'safeHoursSub',
+    'bdKvAn', 'bdKvAg', 'bdRvAn', 'bdRvAg', 'bdAvAn', 'bdAvAg',
+    'bdPvAn', 'bdPvAg', 'bdTotAn', 'bdTotAg', 'curveRateTag'
+  ];
 
   let state = { ...DEFAULTS };
+  let stateRevision = 0;
+  let drafts = {
+    gross: String(DEFAULTS.gross),
+    wage: DEFAULTS.wage.toFixed(2),
+    hours: '43.38',
+    kvZusatz: String(DEFAULTS.kvZusatz)
+  };
+  let lastSnapshot = null;
   let undoSnapshot = null;
   let toastTimer = 0;
   let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-  try { choice ||= matchLanguage(localStorage.getItem(langKey)); } catch {}
+  try { choice ||= matchLanguage(localStorage.getItem(STORAGE_KEYS.lang)); } catch {}
 
   function activeLang() {
     return choice || detectLanguage(navigator.languages, navigator.language);
@@ -185,10 +256,10 @@ if (typeof document !== 'undefined') {
     }).format(val);
   }
 
-  function formatHM(hoursExact) {
-    const totalMins = Math.floor(hoursExact * 60 + 1e-6);
-    const h = Math.floor(totalMins / 60);
-    const m = totalMins % 60;
+  function formatHMFromMins(totalMins) {
+    const mins = Math.max(0, Math.floor(Number(totalMins) || 0));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
     return h + 'h ' + String(m).padStart(2, '0') + 'm';
   }
 
@@ -196,10 +267,13 @@ if (typeof document !== 'undefined') {
     if (!raw || typeof raw !== 'object') return { ...DEFAULTS };
     const year = Number(raw.year) === 2025 ? 2025 : 2026;
     const cfg = YEAR_PARAMS[year];
-    const gross = Number.isFinite(Number(raw.gross)) ? Math.max(0, Math.min(15000, round2(Number(raw.gross)))) : cfg.minijobLimit;
-    const wage = Number.isFinite(Number(raw.wage)) ? Math.max(0, Math.min(300, round2(Number(raw.wage)))) : cfg.minWage;
-    const kvZusatz = Number.isFinite(Number(raw.kvZusatz)) ? Math.max(0, Math.min(8, Number(raw.kvZusatz))) : cfg.kvZusatzDefault;
-    const pvMode = Object.hasOwn(PV_DELTAS, raw.pvMode) ? raw.pvMode : 'standard';
+    const grossRaw = Number(raw.gross);
+    const wageRaw = Number(raw.wage);
+    const kvRaw = Number(raw.kvZusatz);
+    const gross = Number.isFinite(grossRaw) ? Math.max(0, Math.min(15000, _round2Float(grossRaw))) : cfg.minijobLimit;
+    const wage = Number.isFinite(wageRaw) ? Math.max(0, Math.min(300, _round2Float(wageRaw))) : cfg.minWage;
+    const kvZusatz = Number.isFinite(kvRaw) ? Math.max(0, Math.min(8, _round2Float(kvRaw))) : cfg.kvZusatzDefault;
+    const pvMode = PV_MODES.includes(raw.pvMode) ? raw.pvMode : 'standard';
     return {
       schemaVersion: 1,
       year,
@@ -212,29 +286,94 @@ if (typeof document !== 'undefined') {
     };
   }
 
+  function isValidV2State(obj) {
+    return Boolean(
+      obj &&
+      typeof obj === 'object' &&
+      obj.schemaVersion === 2 &&
+      (obj.year === 2025 || obj.year === 2026) &&
+      Number.isFinite(Number(obj.gross)) &&
+      Number(obj.gross) >= 0 &&
+      Number(obj.gross) <= 15000 &&
+      Number.isFinite(Number(obj.wage)) &&
+      Number(obj.wage) >= 0 &&
+      Number(obj.wage) <= 300 &&
+      PV_MODES.includes(obj.pvMode)
+    );
+  }
+
+  function syncDraftsFromState() {
+    const res = calculateJobPay(state);
+    drafts = {
+      gross: String(state.gross),
+      wage: state.wage.toFixed(2),
+      hours: state.wage > 0 ? String(res.currentHours) : '0',
+      kvZusatz: String(state.kvZusatz)
+    };
+  }
+
   function loadInitialState() {
+    let loaded = false;
     try {
-      const saved = localStorage.getItem(stateKey);
-      if (saved) state = sanitizeState(JSON.parse(saved));
+      const rawV2 = localStorage.getItem(STORAGE_KEYS.stateV2);
+      if (rawV2 !== null) {
+        const parsedV2 = JSON.parse(rawV2);
+        if (parsedV2 && typeof parsedV2.schemaVersion === 'number' && parsedV2.schemaVersion > 2) {
+          loaded = true;
+        } else if (isValidV2State(parsedV2)) {
+          state = sanitizeState(parsedV2);
+          stateRevision = Number.isInteger(parsedV2.revision) ? parsedV2.revision : 1;
+          loaded = true;
+        }
+      }
     } catch {}
+
+    if (!loaded) {
+      try {
+        const rawV1 = localStorage.getItem(STORAGE_KEYS.stateV1);
+        if (rawV1 !== null) {
+          const parsedV1 = JSON.parse(rawV1);
+          if (parsedV1 && typeof parsedV1 === 'object') {
+            state = sanitizeState(parsedV1);
+            stateRevision = 1;
+            const v2Payload = JSON.stringify({ ...state, schemaVersion: 2, revision: stateRevision });
+            try {
+              if (localStorage.getItem(STORAGE_KEYS.stateV2) === null) {
+                localStorage.setItem(STORAGE_KEYS.stateV2, v2Payload);
+              }
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+
     if (location.hash && location.hash.length > 1) {
-      const params = new URLSearchParams(location.hash.slice(1));
-      if (params.has('y') || params.has('g') || params.has('w')) {
-        state = sanitizeState({
-          year: params.get('y') ?? state.year,
-          gross: params.get('g') ?? state.gross,
-          wage: params.get('w') ?? state.wage,
-          rvExempt: params.has('rv') ? params.get('rv') !== '1' : state.rvExempt,
-          pvMode: params.get('pv') ?? state.pvMode,
-          kvZusatz: params.get('kb') ?? state.kvZusatz,
-          sachsen: params.has('sx') ? params.get('sx') === '1' : state.sachsen
-        });
+      const hashRes = _CK.parseStrictScenarioHash(location.hash, ['y', 'g', 'w', 'rv', 'pv', 'kb', 'sx']);
+      if (hashRes.status === 'valid') {
+        const p = hashRes.params;
+        if (p.y !== undefined || p.g !== undefined || p.w !== undefined) {
+          state = sanitizeState({
+            year: p.y ?? state.year,
+            gross: p.g ?? state.gross,
+            wage: p.w ?? state.wage,
+            rvExempt: p.rv !== undefined ? p.rv !== '1' : state.rvExempt,
+            pvMode: p.pv ?? state.pvMode,
+            kvZusatz: p.kb ?? state.kvZusatz,
+            sachsen: p.sx !== undefined ? p.sx === '1' : state.sachsen
+          });
+        }
       }
     }
+    syncDraftsFromState();
   }
 
   function saveState() {
-    try { localStorage.setItem(stateKey, JSON.stringify(state)); } catch {}
+    stateRevision += 1;
+    try {
+      localStorage.setItem(STORAGE_KEYS.stateV2, JSON.stringify({ ...state, schemaVersion: 2, revision: stateRevision }));
+      // Keep lossless v1 mirror so rollback to v002/v003 preserves all user inputs.
+      localStorage.setItem(STORAGE_KEYS.stateV1, JSON.stringify({ ...state, schemaVersion: 1 }));
+    } catch {}
   }
 
   function buildScenarioUrl() {
@@ -249,6 +388,56 @@ if (typeof document !== 'undefined') {
       sx: state.sachsen ? '1' : '0'
     });
     return base + '#' + hash.toString();
+  }
+
+  function updateReviewBanner(lang) {
+    const banner = el('lawReviewBanner');
+    if (!banner) return;
+    const notice = checkReviewDue();
+    if (notice.due) {
+      banner.textContent = messages[lang].lawReviewDue
+        .replace('{checked}', LAW_META.checkedAt || LAW_META.effectiveFrom)
+        .replace('{due}', LAW_META.reviewDue);
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  function clearInvalidFlags() {
+    for (const id of ['grossInput', 'wageInput', 'hoursInput', 'kvZusatzInput']) {
+      const node = el(id);
+      if (node) node.removeAttribute('aria-invalid');
+    }
+  }
+
+  function applyRetractedState(fieldId, messageKey) {
+    const lang = activeLang();
+    const t = messages[lang];
+    lastSnapshot = null;
+    clearInvalidFlags();
+    const badEl = el(fieldId);
+    if (badEl) badEl.setAttribute('aria-invalid', 'true');
+    const errEl = el('inputError');
+    if (errEl) {
+      errEl.textContent = t[messageKey] || t.errGrossInvalid;
+      errEl.hidden = false;
+    }
+    if (heroCard) heroCard.classList.add('retracted');
+    _CK.retractDerivedOutputs(derivedIds, { placeholder: '—', doc: document });
+    const badge = el('zoneBadge');
+    if (badge) {
+      badge.className = 'zone-pill zone-none';
+      badge.textContent = '—';
+    }
+    el('bdNote').textContent = '';
+    el('minWageWarn').hidden = true;
+    el('lohnsteuerNote').hidden = true;
+    el('safeHoursBox').classList.remove('over');
+    el('curveDot').setAttribute('visibility', 'hidden');
+    el('curveMarkerLine').setAttribute('visibility', 'hidden');
+    el('shareBtn').disabled = true;
+    el('copyUrlBtn').disabled = true;
   }
 
   function updateCurve(res, lang) {
@@ -285,31 +474,34 @@ if (typeof document !== 'undefined') {
     const curY = yOfRate(res.svRatePct);
     el('curveMarkerLine').setAttribute('x1', curX.toFixed(1));
     el('curveMarkerLine').setAttribute('x2', curX.toFixed(1));
+    el('curveMarkerLine').setAttribute('visibility', 'visible');
     el('curveDot').setAttribute('cx', curX.toFixed(1));
     el('curveDot').setAttribute('cy', curY.toFixed(1));
+    el('curveDot').setAttribute('visibility', 'visible');
     el('curveRateTag').textContent = formatNum(res.svRatePct, 1, lang) + ' %';
   }
 
-  function render(syncInputs = true) {
+  function renderFromEvaluation(evaluated, syncInputs = true) {
     const lang = activeLang();
     const t = messages[lang];
-    const res = calculateJobPay(state);
+    updateReviewBanner(lang);
 
     el('year2026').classList.toggle('active', state.year === 2026);
     el('year2025').classList.toggle('active', state.year === 2025);
-    el('presetMini').textContent = res.cfg.minijobLimit + ' €';
-    el('presetMini').classList.toggle('active', Math.abs(state.gross - res.cfg.minijobLimit) < 0.01);
+    const cfg = YEAR_PARAMS[state.year];
+    el('presetMini').textContent = cfg.minijobLimit + ' €';
+    el('presetMini').classList.toggle('active', Math.abs(state.gross - cfg.minijobLimit) < 0.01);
     el('preset1000').classList.toggle('active', Math.abs(state.gross - 1000) < 0.01);
     el('preset1500').classList.toggle('active', Math.abs(state.gross - 1500) < 0.01);
     el('preset2000').classList.toggle('active', Math.abs(state.gross - 2000) < 0.01);
 
     if (syncInputs) {
-      el('grossInput').value = String(state.gross);
-      el('grossSlider').value = String(Math.min(2500, state.gross));
-      el('wageInput').value = state.wage.toFixed(2);
-      el('hoursInput').value = state.wage > 0 ? (Math.round(res.currentHours * 100) / 100).toString() : '0';
+      el('grossInput').value = drafts.gross;
+      el('grossSlider').value = String(Math.min(2500, Math.max(0, state.gross)));
+      el('wageInput').value = drafts.wage;
+      el('hoursInput').value = drafts.hours;
       el('pvSelect').value = state.pvMode;
-      el('kvZusatzInput').value = String(state.kvZusatz);
+      el('kvZusatzInput').value = drafts.kvZusatz;
       el('sachsenToggle').checked = state.sachsen;
     }
 
@@ -317,6 +509,31 @@ if (typeof document !== 'undefined') {
     rvBtn.setAttribute('aria-pressed', String(!state.rvExempt));
     rvBtn.textContent = state.rvExempt ? t.rvExempt : t.rvMandatory;
 
+    if (!evaluated.ok) {
+      const errMap = {
+        gross: ['grossInput', 'errGrossInvalid'],
+        wage: ['wageInput', 'errWageInvalid'],
+        kvZusatz: ['kvZusatzInput', 'errKvZusatzInvalid']
+      };
+      const [fid, msgKey] = errMap[evaluated.errorField] || ['grossInput', 'errGrossInvalid'];
+      applyRetractedState(fid, msgKey);
+      return;
+    }
+
+    const kvNum = Number(drafts.kvZusatz);
+    if (drafts.kvZusatz.trim() !== '' && Number.isFinite(kvNum) && kvNum > 8) {
+      applyRetractedState('kvZusatzInput', 'errKvZusatzInvalid');
+      return;
+    }
+
+    lastSnapshot = evaluated.snapshot;
+    clearInvalidFlags();
+    el('inputError').hidden = true;
+    if (heroCard) heroCard.classList.remove('retracted');
+    el('shareBtn').disabled = false;
+    el('copyUrlBtn').disabled = false;
+
+    const res = evaluated.result;
     const badge = el('zoneBadge');
     badge.className = 'zone-pill zone-' + res.zone;
     const zoneKey = res.zone === 'minijob' ? 'zoneMinijob' : res.zone === 'midijob' ? 'zoneMidijob' : res.zone === 'regular' ? 'zoneRegular' : 'zoneNone';
@@ -342,12 +559,12 @@ if (typeof document !== 'undefined') {
     } else {
       el('safeHoursMain').textContent = t.safeHoursValue
         .replace('{hours}', formatNum(res.safeHoursFloor, 2, lang))
-        .replace('{hm}', formatHM(res.safeHoursExact));
-      const diffEur = round2(res.gross - res.cfg.minijobLimit);
+        .replace('{hm}', formatHMFromMins(res.safeHoursFloorMins));
+      const diffEur = _round2Float(res.gross - res.cfg.minijobLimit);
       const diffHours = Math.abs(res.safeHoursFloor - res.currentHours);
       if (diffEur > 0) {
         safeBox.classList.add('over');
-        el('safeHoursSub').textContent = t.safeHoursOver
+        el('safeHoursSub').textContent = t.safeHoursOver.replace('{zone}', t[zoneKey])
           .replace('{limit}', String(res.cfg.minijobLimit))
           .replace('{eur}', formatNum(diffEur, 2, lang))
           .replace('{diff}', formatNum(diffHours, 2, lang));
@@ -362,7 +579,7 @@ if (typeof document !== 'undefined') {
       }
     }
 
-    el('lohnsteuerNote').hidden = res.gross < 1300;
+    el('lohnsteuerNote').hidden = !res.lohnsteuerWarning;
 
     el('bdKvAn').textContent = formatEuro(res.kvAn, lang);
     el('bdKvAg').textContent = formatEuro(res.kvAg, lang);
@@ -390,6 +607,25 @@ if (typeof document !== 'undefined') {
     updateCurve(res, lang);
   }
 
+  function render(syncInputs = true) {
+    const evaluated = evaluateJobPay({
+      year: state.year,
+      gross: drafts.gross,
+      wage: drafts.wage,
+      rvExempt: state.rvExempt,
+      pvMode: state.pvMode,
+      kvZusatz: drafts.kvZusatz,
+      sachsen: state.sachsen
+    });
+    if (evaluated.ok) {
+      state.gross = evaluated.result.gross;
+      state.wage = evaluated.result.wage;
+      state.kvZusatz = Number(drafts.kvZusatz);
+      saveState();
+    }
+    renderFromEvaluation(evaluated, syncInputs);
+  }
+
   function translate() {
     const code = activeLang();
     const t = messages[code];
@@ -410,7 +646,15 @@ if (typeof document !== 'undefined') {
       const params = new URLSearchParams({ app: 'de-minijob-midijob', v: ver, lang: code });
       fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
     }
-    render(false);
+    renderFromEvaluation(evaluateJobPay({
+      year: state.year,
+      gross: drafts.gross,
+      wage: drafts.wage,
+      rvExempt: state.rvExempt,
+      pvMode: state.pvMode,
+      kvZusatz: drafts.kvZusatz,
+      sachsen: state.sachsen
+    }), false);
   }
 
   function applyYear(nextYear) {
@@ -420,11 +664,13 @@ if (typeof document !== 'undefined') {
     if (Math.abs(state.wage - oldDefault.minWage) < 0.01) state.wage = nextCfg.minWage;
     if (Math.abs(state.kvZusatz - oldDefault.kvZusatzDefault) < 0.01) state.kvZusatz = nextCfg.kvZusatzDefault;
     state.year = nextYear;
+    syncDraftsFromState();
     saveState();
     render(true);
   }
 
   async function shareOrCopy(preferNativeShare) {
+    if (!lastSnapshot || lastSnapshot.validity !== 'valid') return;
     const url = buildScenarioUrl();
     const t = messages[activeLang()];
     const res = calculateJobPay(state);
@@ -437,9 +683,9 @@ if (typeof document !== 'undefined') {
         if (err && err.name === 'AbortError') return;
       }
     }
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    if ((navigator.clipboard?.writeText || typeof document.execCommand === 'function')) {
       try {
-        await navigator.clipboard.writeText(summary + '\n' + url);
+        await copyWithSelection(summary + '\n' + url);
         showToast(t.copied);
         return;
       } catch {}
@@ -450,6 +696,7 @@ if (typeof document !== 'undefined') {
   function resetAll() {
     const prev = { ...state };
     state = { ...DEFAULTS };
+    syncDraftsFromState();
     saveState();
     render(true);
     showToast(messages[activeLang()].resetUndo, 4500, prev);
@@ -464,8 +711,8 @@ if (typeof document !== 'undefined') {
   language.addEventListener('change', () => {
     choice = matchLanguage(language.value);
     try {
-      if (choice) localStorage.setItem(langKey, choice);
-      else localStorage.removeItem(langKey);
+      if (choice) localStorage.setItem(STORAGE_KEYS.lang, choice);
+      else localStorage.removeItem(STORAGE_KEYS.lang);
     } catch {}
     if (location.protocol !== 'file:') {
       const url = new URL(location.href);
@@ -476,6 +723,25 @@ if (typeof document !== 'undefined') {
   });
 
   window.addEventListener('languagechange', () => { if (!choice) translate(); });
+  window.addEventListener('hashchange', () => {
+    if (!location.hash || location.hash.length <= 1) return;
+    const hashRes = _CK.parseStrictScenarioHash(location.hash, ['y', 'g', 'w', 'rv', 'pv', 'kb', 'sx']);
+    if (hashRes.status !== 'valid') return;
+    const p = hashRes.params;
+    if (p.y === undefined && p.g === undefined && p.w === undefined) return;
+    state = sanitizeState({
+      year: p.y ?? state.year,
+      gross: p.g ?? state.gross,
+      wage: p.w ?? state.wage,
+      rvExempt: p.rv !== undefined ? p.rv !== '1' : state.rvExempt,
+      pvMode: p.pv ?? state.pvMode,
+      kvZusatz: p.kb ?? state.kvZusatz,
+      sachsen: p.sx !== undefined ? p.sx === '1' : state.sachsen
+    });
+    syncDraftsFromState();
+    saveState();
+    render(true);
+  });
   el('help').addEventListener('click', () => dialog.showModal());
   el('shareBtn').addEventListener('click', () => { shareOrCopy(true); });
   el('copyUrlBtn').addEventListener('click', () => { shareOrCopy(false); });
@@ -485,77 +751,131 @@ if (typeof document !== 'undefined') {
 
   el('presetMini').addEventListener('click', () => {
     state.gross = YEAR_PARAMS[state.year].minijobLimit;
-    saveState();
+    syncDraftsFromState();
     render(true);
   });
   for (const [id, val] of [['preset1000', 1000], ['preset1500', 1500], ['preset2000', 2000]]) {
     el(id).addEventListener('click', () => {
       state.gross = val;
-      saveState();
+      syncDraftsFromState();
       render(true);
     });
   }
 
   el('grossInput').addEventListener('input', e => {
-    const val = Number(e.target.value);
-    if (!Number.isFinite(val) || val < 0) return;
-    state.gross = Math.min(15000, round2(val));
-    el('grossSlider').value = String(Math.min(2500, state.gross));
-    if (state.wage > 0) el('hoursInput').value = String(round2(state.gross / state.wage));
-    saveState();
-    render(false);
+    drafts.gross = e.target.value;
+    const evaluated = evaluateJobPay({
+      year: state.year,
+      gross: drafts.gross,
+      wage: drafts.wage,
+      rvExempt: state.rvExempt,
+      pvMode: state.pvMode,
+      kvZusatz: drafts.kvZusatz,
+      sachsen: state.sachsen
+    });
+    if (evaluated.ok) {
+      state.gross = evaluated.result.gross;
+      // Preserve super-slider values (2500.01..15000.00) without clamping gross!
+      el('grossSlider').value = String(Math.min(2500, Math.max(0, state.gross)));
+      if (evaluated.result.wage > 0) {
+        drafts.hours = String(evaluated.result.currentHours);
+        el('hoursInput').value = drafts.hours;
+      }
+      saveState();
+    }
+    renderFromEvaluation(evaluated, false);
   });
 
   el('grossSlider').addEventListener('input', e => {
-    state.gross = Math.max(0, Math.min(2500, Number(e.target.value) || 0));
-    el('grossInput').value = String(state.gross);
-    if (state.wage > 0) el('hoursInput').value = String(round2(state.gross / state.wage));
-    saveState();
-    render(false);
+    const val = Math.max(0, Math.min(2500, Number(e.target.value) || 0));
+    state.gross = val;
+    drafts.gross = String(val);
+    el('grossInput').value = drafts.gross;
+    const evaluated = evaluateJobPay({
+      year: state.year,
+      gross: drafts.gross,
+      wage: drafts.wage,
+      rvExempt: state.rvExempt,
+      pvMode: state.pvMode,
+      kvZusatz: drafts.kvZusatz,
+      sachsen: state.sachsen
+    });
+    if (evaluated.ok) {
+      if (evaluated.result.wage > 0) {
+        drafts.hours = String(evaluated.result.currentHours);
+        el('hoursInput').value = drafts.hours;
+      }
+      saveState();
+    }
+    renderFromEvaluation(evaluated, false);
   });
 
   el('wageInput').addEventListener('input', e => {
-    const val = Number(e.target.value);
-    if (!Number.isFinite(val) || val < 0) return;
-    state.wage = Math.min(300, round2(val));
-    if (state.wage > 0) el('hoursInput').value = String(round2(state.gross / state.wage));
-    saveState();
-    render(false);
+    drafts.wage = e.target.value;
+    const evaluated = evaluateJobPay({
+      year: state.year,
+      gross: drafts.gross,
+      wage: drafts.wage,
+      rvExempt: state.rvExempt,
+      pvMode: state.pvMode,
+      kvZusatz: drafts.kvZusatz,
+      sachsen: state.sachsen
+    });
+    if (evaluated.ok) {
+      state.wage = evaluated.result.wage;
+      if (evaluated.result.wage > 0) {
+        drafts.hours = String(evaluated.result.currentHours);
+        el('hoursInput').value = drafts.hours;
+      }
+      saveState();
+    }
+    renderFromEvaluation(evaluated, false);
   });
 
   el('hoursInput').addEventListener('input', e => {
-    const hrs = Number(e.target.value);
-    if (!Number.isFinite(hrs) || hrs < 0) return;
-    state.gross = Math.min(15000, round2(hrs * state.wage));
-    el('grossInput').value = String(state.gross);
-    el('grossSlider').value = String(Math.min(2500, state.gross));
-    saveState();
+    drafts.hours = e.target.value;
+    const parsedH = _CK.parseStrictInputNumber(drafts.hours, {
+      digits: 2, decimal: '.', group: ',', signed: false, min: 0n, max: 32000n
+    });
+    if (parsedH.status !== 'ok') {
+      applyRetractedState('hoursInput', 'errHoursInvalid');
+      return;
+    }
+    const parsedW = _CK.parseStrictInputNumber(drafts.wage, {
+      digits: 2, decimal: '.', group: ',', signed: false, min: 0n, max: 30000n
+    });
+    if (parsedW.status !== 'ok') {
+      applyRetractedState('wageInput', 'errWageInvalid');
+      return;
+    }
+    const grossCents = _CK.divRoundBigInt(parsedH.value * parsedW.value, 100n, 'HALF_UP');
+    if (grossCents > 1500000n) {
+      applyRetractedState('hoursInput', 'errGrossInvalid');
+      return;
+    }
+    drafts.gross = _CK.formatMinorToDecimalString(grossCents, 2, '.');
+    el('grossInput').value = drafts.gross;
+    el('grossSlider').value = String(Math.min(2500, Number(grossCents) / 100));
     render(false);
   });
 
   el('rvToggle').addEventListener('click', () => {
     state.rvExempt = !state.rvExempt;
-    saveState();
     render(false);
   });
 
   el('pvSelect').addEventListener('change', e => {
-    state.pvMode = Object.hasOwn(PV_DELTAS, e.target.value) ? e.target.value : 'standard';
-    saveState();
+    state.pvMode = PV_MODES.includes(e.target.value) ? e.target.value : 'standard';
     render(false);
   });
 
   el('kvZusatzInput').addEventListener('input', e => {
-    const val = Number(e.target.value);
-    if (!Number.isFinite(val) || val < 0) return;
-    state.kvZusatz = Math.min(8, round2(val));
-    saveState();
+    drafts.kvZusatz = e.target.value;
     render(false);
   });
 
   el('sachsenToggle').addEventListener('change', e => {
     state.sachsen = Boolean(e.target.checked);
-    saveState();
     render(false);
   });
 
@@ -563,6 +883,7 @@ if (typeof document !== 'undefined') {
   undoBtn.addEventListener('click', () => {
     if (!undoSnapshot) return;
     state = sanitizeState(undoSnapshot);
+    syncDraftsFromState();
     undoSnapshot = null;
     undoBtn.hidden = true;
     saveState();
@@ -575,9 +896,14 @@ if (typeof document !== 'undefined') {
   });
 
   el('fatalReset').addEventListener('click', () => {
-    try { localStorage.removeItem(stateKey); localStorage.removeItem(langKey); } catch {}
+    try {
+      localStorage.removeItem(STORAGE_KEYS.stateV2);
+      localStorage.removeItem(STORAGE_KEYS.stateV1);
+      localStorage.removeItem(STORAGE_KEYS.lang);
+    } catch {}
     el('fatalError').hidden = true;
     state = { ...DEFAULTS };
+    syncDraftsFromState();
     render(true);
   });
 
@@ -598,4 +924,37 @@ if (typeof document !== 'undefined') {
   render(true);
 }
 
-if (typeof module !== 'undefined') module.exports = { YEAR_PARAMS, calculateJobPay };
+if (typeof module !== 'undefined') {
+  module.exports = {
+    LAW_META,
+    YEAR_PARAMS,
+    STORAGE_KEYS,
+    DEFAULTS,
+    checkReviewDue,
+    evaluateJobPay,
+    calculateJobPay
+  };
+}
+
+async function copyWithSelection(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch { /* Try the selected text below. */ }
+  const field = document.createElement('textarea');
+  const focus = document.activeElement;
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  try {
+    (document.querySelector('dialog:modal') || document.body).append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    field.remove();
+    focus?.focus({ preventScroll: true });
+  }
+}

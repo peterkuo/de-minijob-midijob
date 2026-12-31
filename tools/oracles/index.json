@@ -1,0 +1,696 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "de-minijob-midijob",
+  "cases": [
+    {
+      "id": "DE-MM-2026-CASE1-MINIJOB-556",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "LAW-SPEC §4 Case 1"
+      ],
+      "input": {
+        "gross": "556.00",
+        "wage": "13.90",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "minijob",
+        "grossCents": "55600",
+        "totalAnCents": "0",
+        "kvAgCents": "7228",
+        "rvAgCents": "8340",
+        "totalAgCents": "15568",
+        "netCents": "55600",
+        "safeHoursFloor": "4338"
+      },
+      "derivation": [
+        "556.00 EUR <= 603.00 EUR (2026 Geringfügigkeitsgrenze) -> zone = minijob",
+        "rvExempt = true -> employee SV = 0.00 EUR, SV-Netto = 556.00 EUR",
+        "employer KV = round_half_up(556.00 * 0.13) = 72.28 EUR; RV = round_half_up(556.00 * 0.15) = 83.40 EUR; totalAg = 155.68 EUR",
+        "safeHoursFloor = floor(603.00 / 13.90 * 100) / 100 = 43.38 h"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-CASE2-MINIJOB-603",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "S2 (Bundesregierung Mindestlohn 2026)",
+        "LAW-SPEC §4 Case 2"
+      ],
+      "input": {
+        "gross": "603.00",
+        "wage": "13.90",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "minijob",
+        "annualMinijobCapCents": "723600",
+        "minWageCents": "1390",
+        "maxMinijobHoursAtMinWage": "4338",
+        "safeHoursFloor": "4338",
+        "safeHoursFloorMins": "2602",
+        "totalAnCents": "0",
+        "kvAgCents": "7839",
+        "rvAgCents": "9045",
+        "totalAgCents": "16884",
+        "netCents": "60300",
+        "belowMinWage": false
+      },
+      "derivation": [
+        "603.00 EUR === 2026 Minijob ceiling -> zone = minijob, annual cap = 603.00 * 12 = 7,236.00 EUR",
+        "employer KV = round_half_up(603.00 * 0.13) = 78.39 EUR; RV = round_half_up(603.00 * 0.15) = 90.45 EUR",
+        "603.00 / 13.90 = 43.38129... h -> floor = 43.38 h (2,602 full minutes = 43h 22m)"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-CASE3-MIDIJOB-60301",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "LAW-SPEC §4 Case 3"
+      ],
+      "input": {
+        "gross": "603.01",
+        "wage": "13.90",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "midijob",
+        "beAnCents": "1",
+        "beTotalCents": "39914",
+        "totalAnCents": "0",
+        "kvAgCents": "6984",
+        "rvAgCents": "7424",
+        "avAgCents": "1038",
+        "pvAgCents": "1437",
+        "totalAgCents": "16883",
+        "netCents": "60301"
+      },
+      "derivation": [
+        "603.01 EUR > 603.00 EUR and <= 2,000.00 EUR -> zone = midijob (Übergangsbereich)",
+        "beAn = (2000 / 1397) * 0.01 = 0.014316... -> round_half_up = 0.01 EUR; all AN branches round to 0.00 EUR",
+        "beTotal = 0.6619 * 603 + ((2000 - 0.6619*603)/1397) * 0.01 = 399.1371... -> 399.14 EUR",
+        "totalAg = round_half_up(beTotal*0.0875)*2 + round_half_up(beTotal*0.093)*2 + round_half_up(beTotal*0.013)*2 + round_half_up(beTotal*0.036) = 69.84 + 74.24 + 10.38 + 14.37 = 168.83 EUR"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-CASE4-MIDIJOB-2000",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "LAW-SPEC §4 Case 4"
+      ],
+      "input": {
+        "gross": "2000.00",
+        "wage": "20.00",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "midijob",
+        "beAnCents": "200000",
+        "beTotalCents": "200000",
+        "kvAnCents": "17500",
+        "rvAnCents": "18600",
+        "avAnCents": "2600",
+        "pvAnCents": "3600",
+        "totalAnCents": "42300",
+        "totalAgCents": "42300",
+        "netCents": "157700",
+        "svRatePct": "2115",
+        "lohnsteuerWarning": true
+      },
+      "derivation": [
+        "2,000.00 EUR is exact upper boundary of Midijob -> zone = midijob, beAn = beTotal = 2,000.00 EUR",
+        "KV = 2,000 * 0.0875 = 175.00; RV = 2,000 * 0.093 = 186.00; AV = 2,000 * 0.013 = 26.00; PV = 2,000 * 0.018 = 36.00",
+        "totalAn = totalAg = 423.00 EUR; SV-Netto = 1,577.00 EUR; svRatePct = 21.15%"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-CASE5-REGULAR-2001",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "S2 (Bundesregierung Mindestlohn 2026)",
+        "LAW-SPEC §4 Case 5"
+      ],
+      "input": {
+        "gross": "2001.00",
+        "wage": "13.90",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "regular",
+        "minWageCents": "1390",
+        "maxMinijobHoursAtMinWage": "4338",
+        "kvAnCents": "17509",
+        "rvAnCents": "18609",
+        "avAnCents": "2601",
+        "pvAnCents": "3602",
+        "totalAnCents": "42321",
+        "totalAgCents": "42321",
+        "netCents": "157779",
+        "svRatePct": "2115"
+      },
+      "derivation": [
+        "2,001.00 EUR > 2,000.00 EUR -> zone = regular",
+        "KV = round_half_up(2001 * 0.0875) = 175.09; RV = round_half_up(2001 * 0.093) = 186.09",
+        "AV = round_half_up(2001 * 0.013) = 26.01; PV = round_half_up(2001 * 0.018) = 36.02",
+        "totalAn = 423.21 EUR; SV-Netto = 1,577.79 EUR; maxMinijobHoursAtMinWage = round_half_up(603/13.90) = 43.38 h"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-MINIJOB-RV-603",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "SGB IV § 8 / SGB VI § 163"
+      ],
+      "input": {
+        "gross": "603.00",
+        "wage": "13.90",
+        "rvExempt": false,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "minijob",
+        "rvAnCents": "2171",
+        "totalAnCents": "2171",
+        "rvAgCents": "9045",
+        "netCents": "58129",
+        "svRatePct": "360"
+      },
+      "derivation": [
+        "rvBase = max(603.00, 175.00) = 603.00 EUR",
+        "rvTotal = round_half_up(603.00 * 0.186) = 112.16 EUR; rvAg = round_half_up(603.00 * 0.15) = 90.45 EUR",
+        "rvAn = 112.16 - 90.45 = 21.71 EUR (3.60%); SV-Netto = 603.00 - 21.71 = 581.29 EUR"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-MINIJOB-RV-FLOOR-100",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "SGB VI § 163 Abs. 8 (175 EUR Mindestbeitragsbemessungsgrundlage)"
+      ],
+      "input": {
+        "gross": "100.00",
+        "wage": "13.90",
+        "rvExempt": false,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "minijob",
+        "rvAnCents": "1755",
+        "totalAnCents": "1755",
+        "kvAgCents": "1300",
+        "rvAgCents": "1500",
+        "netCents": "8245",
+        "svRatePct": "1755"
+      },
+      "derivation": [
+        "gross = 100.00 EUR < 175.00 EUR minimum RV base -> rvBase = 175.00 EUR",
+        "rvTotal = round_half_up(175.00 * 0.186) = 32.55 EUR; rvAg = 100.00 * 0.15 = 15.00 EUR",
+        "rvAn = 32.55 - 15.00 = 17.55 EUR; SV-Netto = 82.45 EUR (17.55%)"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-MIDIJOB-1200-CHILDLESS",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "SGB IV § 20 Abs. 2a"
+      ],
+      "input": {
+        "gross": "1200.00",
+        "wage": "15.00",
+        "rvExempt": true,
+        "pvMode": "childless",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "midijob",
+        "beAnCents": "85469",
+        "beTotalCents": "108325",
+        "kvAnCents": "7479",
+        "rvAnCents": "7949",
+        "avAnCents": "1111",
+        "pvAnCents": "2051",
+        "totalAnCents": "18590",
+        "kvAgCents": "11477",
+        "rvAgCents": "12199",
+        "avAgCents": "1705",
+        "pvAgCents": "2362",
+        "totalAgCents": "27743",
+        "netCents": "101410",
+        "svRatePct": "1549"
+      },
+      "derivation": [
+        "beAn = (2000/1397) * (1200 - 603) = 1194000 / 1397 = 854.688618... EUR (display 854.69)",
+        "beTotal = 0.6619 * 603 + ((2000 - 0.6619*603)/1397) * 597 = 1083.2491... EUR (display 1,083.25)",
+        "AN: KV 8.75% = 74.79, RV 9.3% = 79.49, AV 1.3% = 11.11, PV 2.4% (childless) = 20.51 -> totalAn = 185.90",
+        "AG subtracts AN share from total (KV/RV/AV doubled half-round, PV base 3.6% - AN base 1.8%) -> totalAg = 277.43"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-MIDIJOB-1500-SACHSEN-C4",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)",
+        "SGB IV § 20 Abs. 2a",
+        "SGB XI § 55 Abs. 3 / § 58 Abs. 3 (Sachsen)"
+      ],
+      "input": {
+        "gross": "1500.00",
+        "wage": "18.00",
+        "rvExempt": true,
+        "pvMode": "children4",
+        "kvZusatz": "2.90",
+        "sachsen": true
+      },
+      "expected": {
+        "zone": "midijob",
+        "beAnCents": "128418",
+        "beTotalCents": "142703",
+        "kvAnCents": "11237",
+        "rvAnCents": "11943",
+        "avAnCents": "1669",
+        "pvAnCents": "1990",
+        "totalAnCents": "26839",
+        "pvAgCents": "2183",
+        "totalAgCents": "32560",
+        "netCents": "123161",
+        "svRatePct": "1789"
+      },
+      "derivation": [
+        "beAn = (2000/1397) * (1500 - 603) = 1284.180386... EUR",
+        "Sachsen PV base AN = 2.30%, children4 delta = -0.75% -> effective pvAnRate = 1.55%",
+        "pvAn = round_half_up(beAn * 0.0155) = 19.90 EUR; pvTotBase = round_half_up(beTotal * 0.036) = 51.37; pvAnBase = round_half_up(beAn * 0.023) = 29.54; pvAg = 51.37 - 29.54 = 21.83 EUR"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-REGULAR-BBG-10000",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "de-minijob-midijob/tools/verify.mjs",
+        "2026 BBG KV/PV 5,812.50 EUR & RV/AV 8,450.00 EUR"
+      ],
+      "input": {
+        "gross": "10000.00",
+        "wage": "60.00",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "regular",
+        "kvAnCents": "50859",
+        "rvAnCents": "78585",
+        "avAnCents": "10985",
+        "pvAnCents": "10463",
+        "totalAnCents": "150892",
+        "netCents": "849108"
+      },
+      "derivation": [
+        "baseKvPv = min(10000.00, 5812.50) = 5,812.50 EUR; baseRvAv = min(10000.00, 8450.00) = 8,450.00 EUR",
+        "KV = round_half_up(5812.50 * 0.0875) = 508.59; PV = round_half_up(5812.50 * 0.018) = round_half_up(104.625) = 104.63",
+        "RV = round_half_up(8450.00 * 0.093) = 785.85; AV = round_half_up(8450.00 * 0.013) = 109.85",
+        "totalAn = 1,508.92 EUR; SV-Netto = 8,491.08 EUR"
+      ]
+    },
+    {
+      "id": "DE-MM-2026-ZERO-GROSS-WAGE",
+      "kind": "edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1 (Minijob-Zentrale 2026)"
+      ],
+      "input": {
+        "gross": "0.00",
+        "wage": "0.00",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.90",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "none",
+        "totalAnCents": "0",
+        "totalAgCents": "0",
+        "netCents": "0",
+        "svRatePct": "0",
+        "safeHoursFloor": "0",
+        "safeHoursFloorMins": "0",
+        "belowMinWage": false
+      },
+      "derivation": [
+        "gross = 0.00 -> zone = none, all SV contributions = 0.00 EUR, svRatePct = 0.00%",
+        "wage = 0.00 -> safe hours division guarded, returns 0.00 h and belowMinWage = false"
+      ]
+    },
+    {
+      "id": "DE-MM-2025-MINIJOB-556",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "de-minijob-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "de-minijob-midijob/tools/verify.mjs",
+        "SGB IV § 8 (2025: 556 EUR / 12.82 EUR/h)"
+      ],
+      "input": {
+        "gross": "556.00",
+        "wage": "12.82",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.50",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "minijob",
+        "taxYear": "2025",
+        "minijobLimitCents": "55600",
+        "annualMinijobCapCents": "667200",
+        "safeHoursFloor": "4336",
+        "totalAnCents": "0",
+        "netCents": "55600"
+      },
+      "derivation": [
+        "2025 ruleSet selected via evaluationDate=2025-06-01 -> limit = 556.00 EUR, minWage = 12.82 EUR/h",
+        "556.00 / 12.82 = 43.36973... -> floor = 43.36 h (43.36 * 12.82 = 555.8752 <= 556.00)"
+      ]
+    },
+    {
+      "id": "DE-MM-2025-MIDIJOB-55601",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "de-minijob-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "SGB IV § 8 & § 20 Abs. 2a (2025: G=556, F=0.6683)"
+      ],
+      "input": {
+        "gross": "556.01",
+        "wage": "12.82",
+        "rvExempt": true,
+        "pvMode": "standard",
+        "kvZusatz": "2.50",
+        "sachsen": false
+      },
+      "expected": {
+        "zone": "midijob",
+        "taxYear": "2025",
+        "beAnCents": "1",
+        "beTotalCents": "37159",
+        "totalAnCents": "0",
+        "totalAgCents": "15570",
+        "netCents": "55601"
+      },
+      "derivation": [
+        "556.01 > 556.00 -> zone = midijob in 2025 ruleSet",
+        "beTotal = 0.6683 * 556 + ((2000 - 0.6683*556)/1444) * 0.01 = 371.5860... -> 371.59 EUR",
+        "totalAg (KV Zusatz 2.5%, half-rate 8.55%) = 63.54 + 69.12 + 9.66 + 13.38 = 155.70 EUR"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "DE-MM-AMOUNT-001: Non-negative EUR gross pay with 2 decimals, max 15,000.00 EUR, strict grouping",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "1500000",
+      "grouped": [
+        "1,200.50",
+        120050
+      ],
+      "extra": [
+        [
+          "-1",
+          null
+        ],
+        [
+          "603.005",
+          null
+        ],
+        [
+          "1,2,3",
+          null
+        ],
+        [
+          "15000.01",
+          null
+        ],
+        [
+          "６０３",
+          60300
+        ]
+      ]
+    },
+    "fields": {
+      "grossField": {
+        "basis": "DE-MM-FIELD-GROSS-001: Invalid gross input retracts net pay output and recovers cleanly",
+        "field": "gross",
+        "outputId": "netCents",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "603.00",
+          60300
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "603.005",
+            null
+          ],
+          [
+            "1,2,3",
+            null
+          ],
+          [
+            "15000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "603.00",
+            60300
+          ]
+        ]
+      },
+      "wageField": {
+        "basis": "DE-MM-FIELD-WAGE-001: Invalid hourly wage retracts safe hours output and recovers cleanly",
+        "field": "wage",
+        "outputId": "safeHoursFloor",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "13.90",
+          4338
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "13.905",
+            null
+          ],
+          [
+            "300.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "13.90",
+            4338
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "minijobLimit2026": {
+        "basis": "DE-MM-2026-MINIJOB-603: SGB IV § 8 2026 dynamic Minijob threshold 603.00 EUR",
+        "field": "gross",
+        "outputId": "zone",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "602.99",
+          "minijob"
+        ],
+        "at": [
+          "603.00",
+          "minijob"
+        ],
+        "after": [
+          "603.01",
+          "midijob"
+        ]
+      },
+      "midijobMax2026": {
+        "basis": "DE-MM-2026-MIDIJOB-2000: SGB IV § 20 Abs. 2a upper Midijob boundary 2,000.00 EUR",
+        "field": "gross",
+        "outputId": "zone",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "1999.99",
+          "midijob"
+        ],
+        "at": [
+          "2000.00",
+          "midijob"
+        ],
+        "after": [
+          "2000.01",
+          "regular"
+        ]
+      },
+      "minijobLimit2025": {
+        "basis": "DE-MM-2025-MINIJOB-556: 2025 historical Minijob threshold 556.00 EUR",
+        "field": "gross",
+        "outputId": "zone",
+        "evaluationDate": "2025-06-01",
+        "before": [
+          "555.99",
+          "minijob"
+        ],
+        "at": [
+          "556.00",
+          "minijob"
+        ],
+        "after": [
+          "556.01",
+          "midijob"
+        ]
+      },
+      "bbgKvPv2026": {
+        "basis": "DE-MM-2026-BBG-KVPV-581250: 2026 KV/PV ceiling 5,812.50 EUR (PV exact half-cent at cap)",
+        "field": "gross",
+        "outputId": "pvAnCents",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "5812.49",
+          10462
+        ],
+        "at": [
+          "5812.50",
+          10463
+        ],
+        "after": [
+          "5812.51",
+          10463
+        ]
+      },
+      "bbgRvAv2026": {
+        "basis": "DE-MM-2026-BBG-RVAV-8450: 2026 RV/AV ceiling 8,450.00 EUR",
+        "field": "gross",
+        "outputId": "rvAnCents",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "8449.90",
+          78584
+        ],
+        "at": [
+          "8450.00",
+          78585
+        ],
+        "after": [
+          "8450.10",
+          78585
+        ]
+      },
+      "minWage2026": {
+        "basis": "DE-MM-2026-MINWAGE-1390: Statutory minimum wage 13.90 EUR/h effective 2026-01-01",
+        "field": "wage",
+        "outputId": "belowMinWage",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "13.89",
+          true
+        ],
+        "at": [
+          "13.90",
+          false
+        ],
+        "after": [
+          "13.91",
+          false
+        ]
+      }
+    }
+  }
+}

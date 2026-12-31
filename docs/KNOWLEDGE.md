@@ -34,3 +34,4 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 - `2026-12-26`：建立 `de-minijob-midijob` `v001 · Beta`，完成核心引擎、SVG 曲線與自動化驗收。
+- `2027-01-01`：完成 `calculator-kit` A 軌同位取代（`v003`）：以純 L1 JSON DAG（`tools/calculator-kit/descriptor.json`）與 `BigInt` 引擎取代手寫浮點運算，雙年度（2025/2026）改採半開區間 `ruleSets` 隔離並導出 `LAW_META`／`reviewDue: 2027-01-01`（不順延）。2,500 組三方對拍修正舊版 IEEE-754 浮點誤差 201 筆（如 `5,812.50 × 0.018 = 104.625` 舊版錯捨 `104.62 €` → 新版精確 **`104.63 €`**），並補齊統一 `OutputSnapshot` 無效撤回（含隱藏 SVG 標記點）、`hashchange` 監聽與 `v1 ↔ v2` 無損鏡像遷移。

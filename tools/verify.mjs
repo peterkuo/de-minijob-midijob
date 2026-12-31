@@ -9,7 +9,9 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
-const { calculateJobPay } = createRequire(import.meta.url)('../app.js');
+const { LAW_META, checkReviewDue, evaluateJobPay, calculateJobPay } = createRequire(import.meta.url)('../app.js');
+const CalcKit = createRequire(import.meta.url)('../calc-kit.js');
+const CalcDesc = createRequire(import.meta.url)('../calc-descriptor.js');
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -76,11 +78,62 @@ test('German Minijob & Midijob statutory calculations (2025 & 2026)', () => {
   assert.equal(midi2000.beTotal, 2000);
   assert.equal(midi2000.totalAn, 423);
 
-  // 2026 Regular BBG cap at 10000 EUR
+  // 2026 Regular BBG cap at 10000 EUR (corrected IEEE-754 half-cent rounding on PV: 5812.50 * 0.018 = 104.625 -> 104.63)
   const reg10k = calculateJobPay({ year: 2026, gross: 10000, wage: 60, pvMode: 'standard', kvZusatz: 2.9 });
   assert.equal(reg10k.zone, 'regular');
   assert.equal(reg10k.kvAn, 508.59);
   assert.equal(reg10k.rvAn, 785.85);
+  assert.equal(reg10k.pvAn, 104.63);
+  assert.equal(reg10k.totalAn, 1508.92);
+});
+
+test('calculator-kit single-repo engine, LAW_META, reviewDue, oracles, and retraction', () => {
+  assert.equal(LAW_META.region, 'DE');
+  assert.equal(LAW_META.taxYear, 2026);
+  assert.equal(LAW_META.effectiveFrom, '2026-01-01');
+  assert.equal(LAW_META.reviewDue, '2027-01-01');
+  assert.ok(LAW_META.authority && LAW_META.officialUrl);
+  assert.equal(checkReviewDue(new Date('2027-01-01T10:00:00Z')).due, false);
+  assert.equal(checkReviewDue(new Date('2027-01-02T10:00:00Z')).due, true);
+
+  // Invalid inputs must retract actions instead of keeping stale results
+  for (const badGross of ['', '-5', '603.005', '1,2,3', '15000.01']) {
+    const bad = evaluateJobPay({ year: 2026, gross: badGross, wage: '13.90', rvExempt: true, pvMode: 'standard', kvZusatz: '2.90', sachsen: false });
+    assert.equal(bad.ok, false, `Expected retraction for gross="${badGross}"`);
+    assert.equal(bad.actionsAllowed, false);
+    assert.equal(bad.snapshot, null);
+  }
+  const recovered = evaluateJobPay({ year: 2026, gross: '603.00', wage: '13.90', rvExempt: true, pvMode: 'standard', kvZusatz: '2.90', sachsen: false });
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.result.net, 603);
+
+  // Period isolation: never silently substitute an adjacent year
+  const outside2024 = evaluateJobPay({ gross: '603.00', wage: '13.90', rvExempt: true, pvMode: 'standard', kvZusatz: '2.90', sachsen: false }, { evaluationDate: '2024-12-31' });
+  const outside2027 = evaluateJobPay({ gross: '603.00', wage: '13.90', rvExempt: true, pvMode: 'standard', kvZusatz: '2.90', sachsen: false }, { evaluationDate: '2027-01-01' });
+  assert.equal(outside2024.ok, false);
+  assert.equal(outside2027.ok, false);
+
+  // Verify every independent oracle case in tools/oracles/index.json against single-repo bundle
+  const engine = CalcKit.createCalculatorEngine(CalcDesc);
+  const oracles = JSON.parse(read('tools/oracles/index.json'));
+  assert.ok(oracles.cases.length >= 12);
+  for (const oc of oracles.cases) {
+    const res = engine.evaluate(oc.input, { evaluationDate: oc.evaluationDate });
+    assert.equal(res.actionsAllowed, true, oc.id);
+    for (const [k, want] of Object.entries(oc.expected)) {
+      const got = res.snapshot.outputs[k];
+      assert.deepEqual(typeof got === 'bigint' ? got.toString() : got, want, `${oc.id}.${k}`);
+    }
+  }
+
+  // Exact BigInt conservation invariant across Midijob + Regular sample
+  for (const g of ['603.00', '603.01', '1200.00', '1500.00', '2000.00', '2001.00', '5812.50', '10000.00']) {
+    const res = engine.evaluate({ gross: g, wage: '13.90', rvExempt: true, pvMode: 'childless', kvZusatz: '2.90', sachsen: true }, { evaluationDate: '2026-06-01' });
+    const o = res.snapshot.outputs;
+    assert.equal(o.netCents + o.totalAnCents, o.grossCents, `net+an==gross at ${g}`);
+    assert.equal(o.kvAnCents + o.rvAnCents + o.avAnCents + o.pvAnCents, o.totalAnCents, `an sum at ${g}`);
+    assert.equal(o.kvAgCents + o.rvAgCents + o.avAgCents + o.pvAgCents, o.totalAgCents, `ag sum at ${g}`);
+  }
 });
 
 test('one portable file with same version and full license', () => {
@@ -89,7 +142,9 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  const stripped = html.replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
+  const home = '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>';
+  assert.ok(html.includes(home));
+  const stripped = html.replace(home, '').replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
@@ -371,6 +426,8 @@ test('archive builder refuses networked, unlicensed or unsupported storage copie
   const html = read('offline.html'), license = read('LICENSE');
   const version = html.match(/const RELEASE = '(v\d+)';/)[1];
   assert.match(fixedHTML(html, version, license), /Content-Security-Policy/);
+  assert.throws(() => fixedHTML(html.replace('webApps/"', 'webApps/other"'), version, license));
+  assert.throws(() => fixedHTML(html + '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>', version, license));
   assert.throws(() => fixedHTML(html + 'fetch(url)', version, license));
   assert.throws(() => fixedHTML(html, version, ''));
   assert.throws(() => fixedHTML(html + 'localStorage.clear()', version, license));

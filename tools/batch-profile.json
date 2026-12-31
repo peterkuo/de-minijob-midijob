@@ -1,0 +1,69 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "DE-MM-AMOUNT-001: Non-negative EUR gross pay with 2 decimals, max 15,000.00 EUR, strict grouping",
+      "regional": true
+    },
+    "grossField": {
+      "kind": "field",
+      "basis": "DE-MM-FIELD-GROSS-001: Invalid gross input retracts net pay output and recovers cleanly",
+      "regional": true
+    },
+    "wageField": {
+      "kind": "field",
+      "basis": "DE-MM-FIELD-WAGE-001: Invalid hourly wage retracts safe hours output and recovers cleanly",
+      "regional": true
+    },
+    "minijobLimit2026": {
+      "kind": "boundary",
+      "basis": "DE-MM-2026-MINIJOB-603: SGB IV § 8 2026 dynamic Minijob threshold 603.00 EUR",
+      "regional": true
+    },
+    "midijobMax2026": {
+      "kind": "boundary",
+      "basis": "DE-MM-2026-MIDIJOB-2000: SGB IV § 20 Abs. 2a upper Midijob boundary 2,000.00 EUR",
+      "regional": true
+    },
+    "minijobLimit2025": {
+      "kind": "boundary",
+      "basis": "DE-MM-2025-MINIJOB-556: 2025 historical Minijob threshold 556.00 EUR",
+      "regional": true
+    },
+    "bbgKvPv2026": {
+      "kind": "boundary",
+      "basis": "DE-MM-2026-BBG-KVPV-581250: 2026 KV/PV ceiling 5,812.50 EUR (PV exact half-cent at cap)",
+      "regional": true
+    },
+    "bbgRvAv2026": {
+      "kind": "boundary",
+      "basis": "DE-MM-2026-BBG-RVAV-8450: 2026 RV/AV ceiling 8,450.00 EUR",
+      "regional": true
+    },
+    "minWage2026": {
+      "kind": "boundary",
+      "basis": "DE-MM-2026-MINWAGE-1390: Statutory minimum wage 13.90 EUR/h effective 2026-01-01",
+      "regional": true
+    }
+  }
+}

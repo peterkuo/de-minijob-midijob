@@ -62,3 +62,25 @@ node ../webapp-kit/tools/publish-app.mjs de-minijob-midijob --publish --queue
 - Lohnsteuer（所得稅）因涉及 Steuerklasse I–VI、教會稅與個人免稅額未納入扣除，結果已明確標註為 `SV-Netto` 並附上免責聲明。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## v003 本機候選
+
+phase6 wave2 DE-MINIJOB-MIDIJOB-P1-001 超過第二門檻時提示仍指向 Midijob local_candidate、DE-MINIJOB-MIDIJOB-P3-001 說明缺少作品目錄入口 local_candidate。Chrome 與離線版原例、邊界及恢復紀錄見 _codex-review/lifecycle-20261229/phase6/wave2/T4/de-minijob-midijob.json。未提交、發布或獨立驗收。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、11 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/de-minijob-midijob.json。未提交、發布或獨立驗收。
+
+## v003 `calculator-kit` A 軌同位取代完成（2027-01-01）
+
+- **架構換代**：已以純 L1 JSON 描述檔（`tools/calculator-kit/descriptor.json`，零 `eval`／零 L3 自訂外掛）與獨立 BigInt Oracle（`tools/oracles/index.json`，13 案例含 `docs/LAW-SPEC.md` 全部 5 筆 R0 算例）編譯出單庫自足產物（`calc-kit.js`、`calc-descriptor.js`、`tools/calculator-kit/*`、`tools/batch-profile.json`、`tools/batch-probes.mjs`），`app.js` 改為單引擎轉接（保留 `YEAR_PARAMS`、`calculateJobPay` 與 `safeHoursOver {zone}`、`copyWithSelection`、`#moreApps`、`data-region="DE"` 等全部既有功能與 v003 本機修補）。
+- **Parity Matrix**：
+  - `preserved`：2026（603 € / 13.90 €/h / F=0.6619）與 2025（556 € / 12.82 €/h / F=0.6683）雙年度切換（以半開區間 `ruleSets` 隔離）、SV-Netto 分項對照表、0–2,200 € 滑動費率 SVG 曲線、DE/EN 語系切換與 18 語 `directory-names.json`、R053 `#fragment` 分享、R110 `#moreApps`、Reset/Undo Toast、離線單檔 `offline.html` 與 `sw.js` 預快取。
+  - `improved`：導出完整 `LAW_META` 與 `checkReviewDue()`（`reviewDue: 2027-01-01`，未擅自順延）、新增低調跨年度黃條 `#lawReviewBanner`、新增 `hashchange` 監聽、新增統一 `OutputSnapshot` 無效輸入撤回（含隱藏 SVG `#curveDot`/`#curveMarkerLine` 與停用分享鈕）、`v1 ↔ v2` 無損遷移並保留 `v1` 鏡像供無損回退、說明頁補官方純文字來源與查核日。
+  - `corrected`：2,500 組三方對拍抓出並修正舊版 IEEE-754 浮點捨入誤差 201 筆（代表例：`5,812.50 €` 健保/長照封頂 `5812.50 × 0.018 = 104.625` 舊版錯捨 `104.62 €` → 新版精確 HALF_UP **`104.63 €`**，總員工 SV `1,508.91` → **`1,508.92 €`**；以及 1 筆 `safeHoursFloor` 浮點誤差）。
+- **驗收結果**：
+  - `check-law-spec.mjs de-minijob-midijob --require-r0-verified`：`R0-VERIFIED` PASS。
+  - `verify-calc-app.mjs de-minijob-midijob --require-law-spec --smoke`：PASS（13/13 Oracle、21/21 `tools/verify.mjs`、9/9 R230、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）。
+  - 三方對拍與突變：2,500 組新版 vs 獨立精確公式 **0 誤差**、10,000/10,000 性質不變量 PASS、6/6 故意破壞 Mutation 全攔截、雙向遷移回退演練 PASS。
+  - 雙端實測截圖自評（無頭 Chromium `1280×800` / `390×844` / `file://offline.html`）：頂列雙端皆 `51px`、桌機 `shRatio=1.09`、手機按鈕最小 `44px`、0 溢位 / 0 console error、Super-slider（`5000` 不被 `2500` 拉回）PASS、撤回與恢復 PASS；自評 **94/100**（0 P0 / 0 P1）。
+- **待辦**：`tools/oracles/index.json` 之 2025 年份歷史參數未更動（維持與 v001–v003 相同）；明日（2027-01-02）過 `reviewDue` 後 `#lawReviewBanner` 會自動亮起低調黃條提醒複核 2027 年新法規，計算功能照常開放。

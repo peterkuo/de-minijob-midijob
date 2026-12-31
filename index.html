@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="DE" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,6 +16,8 @@
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./locales.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -52,6 +54,8 @@
       <button id="fatalReset" type="button" data-text="fatalReset">Reset &amp; Recover</button>
     </div>
 
+    <p id="lawReviewBanner" class="law-review-banner" role="status" hidden></p>
+
     <section class="workspace" aria-label="Calculator">
       <div class="col-inputs">
         <section class="card hero-card" aria-live="polite">
@@ -79,6 +83,7 @@
         </section>
 
         <section class="card input-card">
+          <p id="inputError" class="input-error" role="alert" hidden></p>
           <div class="row-between">
             <span class="field-label" data-text="yearLabel">Tax &amp; Wage Year</span>
             <div class="segmented" role="group" aria-label="Year">
@@ -93,7 +98,7 @@
               <span class="unit-hint" data-text="grossHint">Brutto / month</span>
             </div>
             <div class="euro-wrap">
-              <input id="grossInput" type="number" min="0" max="15000" step="10" inputmode="decimal" value="603">
+              <input id="grossInput" type="number" size="1" min="0" max="15000" step="10" inputmode="decimal" value="603">
               <span class="suffix" aria-hidden="true">€</span>
             </div>
             <input id="grossSlider" type="range" min="0" max="2500" step="1" value="603" aria-label="Monthly Gross Pay">
@@ -109,14 +114,14 @@
             <div class="field-block">
               <label for="wageInput" class="field-label" data-text="wageLabel">Hourly Wage</label>
               <div class="euro-wrap">
-                <input id="wageInput" type="number" min="0" max="300" step="0.1" inputmode="decimal" value="13.90">
+                <input id="wageInput" type="number" size="1" min="0" max="300" step="0.1" inputmode="decimal" value="13.90">
                 <span class="suffix" aria-hidden="true">€/h</span>
               </div>
             </div>
             <div class="field-block">
               <label for="hoursInput" class="field-label" data-text="hoursLabel">Monthly Hours</label>
               <div class="euro-wrap">
-                <input id="hoursInput" type="number" min="0" max="320" step="0.25" inputmode="decimal" value="43.38">
+                <input id="hoursInput" type="number" size="1" min="0" max="320" step="0.25" inputmode="decimal" value="43.38">
                 <span class="suffix" aria-hidden="true">h</span>
               </div>
             </div>
@@ -242,6 +247,7 @@
       <p><strong data-text="guideP1Head"></strong> <span data-text="guideP1Body"></span></p>
       <p><strong data-text="guideP2Head"></strong> <span data-text="guideP2Body"></span></p>
       <p><strong data-text="guideP3Head"></strong> <span data-text="guideP3Body"></span></p>
+      <p class="disclaimer" data-text="sourcesNote"></p>
       <p class="disclaimer" data-text="disclaimer"></p>
     </section>
 
@@ -270,6 +276,7 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=de-minijob-midijob&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>

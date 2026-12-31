@@ -25,6 +25,7 @@
   :root { --top-gap: 28px; }
 }
 body {
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   min-height: 100vh;
@@ -33,6 +34,7 @@ body {
   justify-items: center;
 }
 main {
+  grid-template-columns: minmax(0, 1fr);
   width: min(100%, 62rem);
   min-width: 0;
   display: grid;
@@ -132,6 +134,33 @@ button:active { filter: brightness(0.92); }
 }
 .fatal-banner[hidden] { display: none; }
 
+.law-review-banner {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #e6d1aa;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.input-error {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f9ebe8;
+  color: #842b1c;
+  border: 1px solid #e6c3bc;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+input[aria-invalid="true"] {
+  border-color: #b44332;
+  background: #fdf6f5;
+}
+.hero-card.retracted .big-num { color: var(--soft); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .workspace {
   display: grid;
   grid-template-columns: 1fr;
@@ -145,17 +174,19 @@ button:active { filter: brightness(0.92); }
   }
 }
 .col-inputs, .col-details {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 14px;
   min-width: 0;
 }
 .card {
+  grid-template-columns: minmax(0, 1fr);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 13px 16px;
   display: grid;
-  gap: 12px;
+  gap: 9px;
   min-width: 0;
 }
 .hero-head, .row-between {
@@ -254,6 +285,7 @@ button:active { filter: brightness(0.92); }
 .tax-note[hidden] { display: none; }
 
 .field-block {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -298,6 +330,7 @@ button:active { filter: brightness(0.92); }
 }
 .euro-wrap input[type="number"] {
   width: 100%;
+  min-width: 0;
   padding-inline-end: 42px;
   font-size: 1.12rem;
   font-weight: 600;
@@ -459,6 +492,7 @@ h2 { margin: 0; font-size: 1.2rem; }
 h3 { margin: 0 0 8px; font-size: 1rem; }
 p { margin: 0 0 10px; }
 .dialog-section {
+  grid-template-columns: minmax(0, 1fr);
   border-bottom: 1px solid var(--line);
   padding-bottom: 12px;
   margin-bottom: 14px;
@@ -591,4 +625,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@media (max-width: 600px) {
+  :root { --top-gap: 12px; }
 }
